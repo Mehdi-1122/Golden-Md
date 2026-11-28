@@ -6,3 +6,10 @@ vault/
 data.json
 data.json.*
 *.log
+.env
+session/
+sessions/
+vault/
+data.json
+node_modules/
+fix*.cjs
