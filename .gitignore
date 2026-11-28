@@ -13,3 +13,10 @@ vault/
 data.json
 node_modules/
 fix*.cjs
+.env
+session/
+sessions/
+vault/
+data.json
+node_modules/
+fix*.cjs
