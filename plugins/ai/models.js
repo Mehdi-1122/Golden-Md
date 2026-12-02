@@ -24,15 +24,20 @@ async function geminiAPI (key, model, text) {
   return j.candidates?.[0]?.content?.parts?.map(p => p.text).join('').trim()
 }
 
-// Free, bina key — kabhi kabhi atak jata hai, is liye 2 koshishen
+// Free, bina key. Pollinations ab bina key sirf kuch models deta hai (gemini/mistral aksar nahi),
+// is liye maanga hua model na mile to free openai model. Limit: ~1 jawab / 45 second per IP.
+let freeWaitUntil = 0
 async function freeAPI (model, text) {
-  for (let i = 0; i < 2; i++) {
+  for (const m of [...new Set([model, 'openai'])]) {
     try {
       const j = await postJSON('https://text.pollinations.ai/openai', {},
-        { model, private: true, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: text }] }, 20000)
+        { model: m, private: true, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: text }] }, 25000)
       const ans = j.choices?.[0]?.message?.content?.trim()
-      if (ans) return ans
-    } catch {}
+      if (ans) return { ans, fallback: m !== model }
+    } catch (e) {
+      const wait = /retry after (\d+)s/i.exec(e.message)?.[1]
+      if (wait) { freeWaitUntil = Date.now() + Number(wait) * 1000; return null }   // limit lagi: doosra model bhi nahi chalega
+    }
   }
   return null
 }
@@ -59,8 +64,10 @@ async function answer (id, text) {
   const m = MODELS[id]
   try { const a = await m.official(text); if (a) return { a, by: m.label } } catch (e) { console.error(id + ' official:', e.message) }
   const free = await freeAPI(m.free, text)
-  if (free) return { a: free, by: m.label + ' (free)' }
+  if (free) return { a: free.ans, by: free.fallback ? `Free AI (${m.label} free mein nahi mila)` : m.label + ' (free)' }
   if (process.env.ANTHROPIC_API_KEY) return { a: await askAI(text, { system: SYSTEM, max: 700 }), by: 'Claude (' + m.label + ' nahi mila)' }
+  const left = Math.ceil((freeWaitUntil - Date.now()) / 1000)
+  if (left > 0) throw new Error(`Free AI ki limit: ${left} second baad dobara koshish karein. (Behtar: .env mein ${id.toUpperCase() === 'GPT' ? 'OPENAI' : id.toUpperCase()}_API_KEY daalein)`)
   throw new Error(m.label + ' abhi jawab nahi de raha. Thori der baad koshish karein.')
 }
 

@@ -3,10 +3,14 @@ import { spawn } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { fileURLToPath } from 'url'
 import { stickerLib } from '../../lib/stickerlib.js'
 
 
 const FONTS = [
+  // bot ka apna font pehle, taake Windows/Termux par bhi bina install chale
+  path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'fonts', 'Anton-Regular.ttf'),
+  'C:/Windows/Fonts/arialbd.ttf',
   '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
   '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
   '/usr/share/fonts/truetype/freefont/FreeSansBold.ttf',
@@ -29,8 +33,11 @@ function wrap (text, max = 11) {
   return lines
 }
 
+// ffmpeg filter ke andar path: Windows ka "C:" aur backslash escape
+const esc = (p) => `'${p.replace(/\\/g, '/').replace(/:/g, '\\:')}'`
+
 const render = (txtFile, out, ff, fontsize) => new Promise((res, rej) => {
-  const vf = `drawtext=fontfile=${ff}:textfile=${txtFile}:expansion=none:fontcolor=white:fontsize=${fontsize}:borderw=6:bordercolor=black:line_spacing=14:x=(w-text_w)/2:y=(h-text_h)/2,format=rgba`
+  const vf = `drawtext=fontfile=${esc(ff)}:textfile=${esc(txtFile)}:expansion=none:fontcolor=white:fontsize=${fontsize}:borderw=6:bordercolor=black:line_spacing=14:x=(w-text_w)/2:y=(h-text_h)/2,format=rgba`
   const p = spawn('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=c=black@0.0:s=512x512', '-vf', vf, '-frames:v', '1', out])
   p.on('close', c => c === 0 ? res() : rej(new Error('ffmpeg fail')))
   p.on('error', rej)

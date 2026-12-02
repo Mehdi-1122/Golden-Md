@@ -13,8 +13,9 @@ const MAX_AUDIO = 100 * MB, MAX_VIDEO = 60 * MB, MAX_DOC = 350 * MB
 
 const YT_LINK = /^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be)\/\S+$/i
 const AUDIO_FORMAT = 'bestaudio/best'
-// itag 18 = 360p mp4 (audio+video ek file mein)
-const VIDEO_FORMAT = '18/b[ext=mp4][height<=480]/b[ext=mp4]'
+// itag 18 = 360p mp4 (audio+video ek file mein). YouTube ab aksar sirf alag video/audio deta hai,
+// is liye fallback: 480p tak h264 video + m4a audio, ffmpeg se jod kar mp4.
+const VIDEO_FORMAT = '18/b[ext=mp4][height<=480]/bv*[height<=480][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=480]+ba/b[ext=mp4]/b'
 
 // yt-dlp se download; { file, title } wapas. Had se bari file par yt-dlp khud ruk jata hai.
 const ytDownload = (url, format, max) => new Promise((res, rej) => {
@@ -22,7 +23,7 @@ const ytDownload = (url, format, max) => new Promise((res, rej) => {
   const base = template.slice(0, -'%(ext)s'.length)
   const p = spawn(process.env.YTDLP || 'yt-dlp', [
     '--no-playlist', '--no-warnings', '--js-runtimes', `node:${process.execPath}`,
-    '-f', format, '--max-filesize', String(max),
+    '-f', format, '--merge-output-format', 'mp4', '--max-filesize', String(max),
     '--print', 'after_move:title', '-o', template, '--', url
   ])
   let out = '', err = ''

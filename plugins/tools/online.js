@@ -36,8 +36,14 @@ export default [
   { name: 'shorten', aliases: ['short', 'tinyurl'], category: 'tools', desc: 'URL chhota karo',
     async run ({ text, reply }) {
       if (!/^https?:\/\//.test(text || '')) return reply('.shorten https://example.com/...')
-      const r = await fetch('https://is.gd/create.php?format=simple&url=' + encodeURIComponent(text))
-      const s = await r.text()
-      await reply(s.startsWith('http') ? '🔗 ' + s : 'Short nahi ho saka.')
+      // is.gd kai networks par block hai, is liye pehle tinyurl
+      const u = encodeURIComponent(text)
+      for (const api of ['https://tinyurl.com/api-create.php?url=' + u, 'https://is.gd/create.php?format=simple&url=' + u]) {
+        try {
+          const s = (await (await fetch(api, { signal: AbortSignal.timeout(15000) })).text()).trim()
+          if (s.startsWith('http')) return reply('🔗 ' + s)
+        } catch {}
+      }
+      await reply('Short nahi ho saka.')
     } }
 ]
