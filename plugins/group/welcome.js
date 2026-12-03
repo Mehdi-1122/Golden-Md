@@ -8,7 +8,8 @@ const DEF = {
   goodbye: '👋 @user group chhod gaye. Allah Hafiz!\nAb hum {count} members hain.'
 }
 const HELP = `Ye lafz khud badal jayenge:
-@user = naye/jaane wale member ka tag
+@user (ya @mention / {mention}) = naye/jaane wale member ka tag (mention)
+   Message mein na likho to tag khud shuru mein lag jayega
 {group} = group ka naam
 {count} = kul members
 {desc} = group description
@@ -16,9 +17,14 @@ const HELP = `Ye lafz khud badal jayenge:
 
 const pkNow = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', ...o }).format(new Date())
 
+const TAG = /@user|@mention|{mention}|{user}|{tag}/gi
+
 function fill (tpl, jid, meta) {
+  // tag hamesha ho: apne message mein @user na likha ho to shuru mein laga do
+  if (!TAG.test(tpl)) tpl = '@user ' + tpl
+  TAG.lastIndex = 0
   return tpl
-    .replace(/@user/gi, '@' + num(jid))
+    .replace(TAG, '@' + num(jid))
     .replace(/\{group\}/gi, meta.subject || '')
     .replace(/\{count\}/gi, meta.participants.length)
     .replace(/\{desc\}/gi, meta.desc || '')
@@ -27,14 +33,19 @@ function fill (tpl, jid, meta) {
 }
 
 // welcome/goodbye bhejo (pic on ho to member ki DP ke saath)
-async function greet (sock, gid, jid, kind) {
+async function greet (sock, gid, jid, kind, extra = []) {
   const meta = await sock.groupMetadata(gid)
+  // LID wale group mein tag @lid se hi naam ban kar dikhta hai; dono ids mentions mein
+  const part = meta.participants.find(x => [x.id, x.jid, x.lid, x.phoneNumber].filter(Boolean).some(v => num(v) === num(jid)))
+  const ids = [...new Set([jid, ...extra, part?.id, part?.lid, part?.phoneNumber].filter(x => typeof x === 'string' && x.includes('@')))]
+  const tagJid = (meta.addressingMode === 'lid' && ids.find(v => v.endsWith('@lid'))) || ids.find(v => v.endsWith('@s.whatsapp.net')) || jid
+  jid = tagJid
   const text = fill(store.obj(kind + 'msg')[gid] || DEF[kind], jid, meta)
   if (store.is('welcomepic', gid)) {
     const url = await sock.profilePictureUrl(jid, 'image').catch(() => null)
-    if (url) return sock.sendMessage(gid, { image: { url }, caption: text, mentions: [jid] })
+    if (url) return sock.sendMessage(gid, { image: { url }, caption: text, mentions: ids })
   }
-  await sock.sendMessage(gid, { text, mentions: [jid] })
+  await sock.sendMessage(gid, { text, mentions: ids })
 }
 
 const setter = (kind, label) => async ({ from, text, reply, config }) => {
@@ -66,6 +77,7 @@ export async function onGroup (sock, { id, participants, action }) {
   for (const p of participants) {
     const jid = typeof p === 'string' ? p : (p.phoneNumber || p.id)
     if (num(jid) === num(sock.user?.id)) continue
-    await greet(sock, id, jid, kind)
+    // jaane wala member group list mein nahi hota — event ki dono ids saath bhejo
+    await greet(sock, id, jid, kind, typeof p === 'string' ? [] : [p.id, p.lid, p.phoneNumber])
   }
 }
