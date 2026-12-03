@@ -68,6 +68,16 @@ const dlCmd = {
   }
 }
 
+// Pinterest search (bina login) — asal tasveeron ke links
+async function pinSearch (q) {
+  const data = JSON.stringify({ options: { query: q, scope: 'pins', page_size: 25 }, context: {} })
+  const r = await fetch('https://www.pinterest.com/resource/BaseSearchResource/get/?data=' + encodeURIComponent(data), {
+    headers: { 'user-agent': 'Mozilla/5.0', accept: 'application/json', 'x-pinterest-pws-handler': 'www/search/[scope].js' }, signal: AbortSignal.timeout(20000) })
+  const j = await r.json().catch(() => ({}))
+  const urls = (j.resource_response?.data?.results || []).map(x => x.images?.orig?.url).filter(u => u && /\.(jpe?g|png)$/i.test(u))
+  return [...new Set(urls)].sort(() => Math.random() - 0.5)
+}
+
 export default [
   dlCmd,
   linkCmd('ig', ['insta', 'instagram', 'igdl', 'reel'], /^https?:\/\/([\w-]+\.)*instagram\.com\/\S*$/i, 'Instagram', 'Instagram reel/video'),
@@ -82,7 +92,14 @@ export default [
         await ctx.reply('⬇️ Pinterest se download ho raha hai...')
         return sendFile(ctx, await ytdlp(t), '📌 Pinterest')
       }
-      await ctx.reply(`📌 *${t}* — Pinterest search:\nhttps://www.pinterest.com/search/pins/?q=${encodeURIComponent(t)}\n\nKoi pin pasand aaye to uska link: .pin <link>\nYa AI image: .img ${t}`)
+      // search: '.pin cats 5' → 5 tasveerein (had 10)
+      const m = /^(.*?)\s+(\d{1,2})$/.exec(t)
+      const q = m ? m[1] : t
+      const n = Math.min(10, Math.max(1, m ? +m[2] : 5))
+      const imgs = await pinSearch(q)
+      if (!imgs.length) return ctx.reply(`❌ Pinterest par kuch nahi mila: ${q}\nhttps://www.pinterest.com/search/pins/?q=${encodeURIComponent(q)}`)
+      await ctx.reply(`📌 *${q}* — ${Math.min(n, imgs.length)} tasveerein bhej raha hoon...`)
+      for (const url of imgs.slice(0, n)) await ctx.sock.sendMessage(ctx.from, { image: { url } }).catch(() => {})
     } },
   { name: 'mediafire', aliases: ['mf', 'mfdl'], category: 'download', desc: 'MediaFire file (100MB tak)',
     async run ({ text, sock, from, msg, reply }) {

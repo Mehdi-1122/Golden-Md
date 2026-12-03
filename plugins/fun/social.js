@@ -58,7 +58,7 @@ const marryCmds = [
       delete c[num(sender)]; delete c[me.with]; store.save()
       await reply(`💔 @${num(sender)} aur @${me.with} ki ${daysSince(me.t)} din ki shaadi khatam.\nAllah dono ko sabr de 😢`, { mentions: [sender, me.withJid] })
     } },
-  { name: 'partner', aliases: ['spouse', 'mypartner', 'couple'], category: 'fun', desc: 'Kis ke saath shaadi hai',
+  { name: 'partner', aliases: ['spouse', 'mypartner'], category: 'fun', desc: 'Kis ke saath shaadi hai',
     async run ({ msg, sender, reply }) {
       const who = target(msg) || sender
       const m = couples()[num(who)]

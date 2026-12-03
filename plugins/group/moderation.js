@@ -4,6 +4,8 @@ import { toggleRun } from '../../lib/buttons.js'
 import { num, getContextInfo, botIsAdmin, isAdmin } from '../../lib/helpers.js'
 
 const MAX_WARN = 3
+// .warnlimit se har group apni had rakh sakta hai
+export const maxWarn = (gid) => store.obj('warnlimit')[gid] || MAX_WARN
 const UNITS = { s: 1000, m: 60000, h: 3600000 }
 // default gaaliyan — group admin .addbadword se aur daal sakte hain
 const BAD = ['madarchod', 'maderchod', 'behenchod', 'bhenchod', 'behnchod', 'chutiya', 'chutia', 'bhosdike', 'bhosdi',
@@ -24,15 +26,15 @@ const ago = (t) => {
 // warning do; MAX_WARN par kick (agar bot admin hai)
 export async function giveWarn (sock, gid, jid, reason) {
   const all = store.obj('warns'); const g = (all[gid] ||= {})
-  const n = (g[num(jid)] || 0) + 1
+  const n = (g[num(jid)] || 0) + 1; const max = maxWarn(gid)
   g[num(jid)] = n; store.save()
-  if (n < MAX_WARN)
-    return sock.sendMessage(gid, { text: `⚠️ @${num(jid)} ko warning *${n}/${MAX_WARN}*\nWajah: ${reason}`, mentions: [jid] })
+  if (n < max)
+    return sock.sendMessage(gid, { text: `⚠️ @${num(jid)} ko warning *${n}/${max}*\nWajah: ${reason}`, mentions: [jid] })
   delete g[num(jid)]; store.save()
   const meta = await sock.groupMetadata(gid)
   if (!botIsAdmin(meta, sock))
-    return sock.sendMessage(gid, { text: `🚫 @${num(jid)} ki ${MAX_WARN} warnings poori — bot admin nahi, kick nahi kar saka.`, mentions: [jid] })
-  await sock.sendMessage(gid, { text: `🚫 @${num(jid)} ki ${MAX_WARN} warnings poori — group se nikaala ja raha hai.`, mentions: [jid] })
+    return sock.sendMessage(gid, { text: `🚫 @${num(jid)} ki ${max} warnings poori — bot admin nahi, kick nahi kar saka.`, mentions: [jid] })
+  await sock.sendMessage(gid, { text: `🚫 @${num(jid)} ki ${max} warnings poori — group se nikaala ja raha hai.`, mentions: [jid] })
   await sock.groupParticipantsUpdate(gid, [jid], 'remove')
 }
 
@@ -56,7 +58,7 @@ export default [
     async run ({ from, reply }) {
       const g = Object.entries(store.obj('warns')[from] || {})
       if (!g.length) return reply('✅ Kisi ki warning nahi.')
-      await reply('⚠️ *Warnings*\n\n' + g.map(([n, c]) => `@${n}: ${c}/${MAX_WARN}`).join('\n'), { mentions: g.map(([n]) => n + '@s.whatsapp.net') })
+      await reply('⚠️ *Warnings*\n\n' + g.map(([n, c]) => `@${n}: ${c}/${maxWarn(from)}`).join('\n'), { mentions: g.map(([n]) => n + '@s.whatsapp.net') })
     } },
 
   { name: 'antibadword', aliases: ['antigaali', 'antitoxic'], category: 'safety', group: true, admin: true, desc: 'Gaali wala msg delete + warn',

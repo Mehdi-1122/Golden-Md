@@ -14,12 +14,26 @@ async function imageBlock (sock, msg) {
   return { type: 'image', source: { type: 'base64', media_type: type, data: buf.toString('base64') } }
 }
 
-const visionCmd = (name, aliases, desc, ask, system) => ({
+async function ocrFree (b64, mime) {
+  const f = new FormData()
+  f.append('apikey', process.env.OCR_SPACE_KEY || 'helloworld')
+  f.append('base64Image', `data:${mime};base64,${b64}`)
+  f.append('OCREngine', '2')
+  const r = await fetch('https://api.ocr.space/parse/image', { method: 'POST', body: f, signal: AbortSignal.timeout(45000) })
+  const j = await r.json().catch(() => ({}))
+  if (j.IsErroredOnProcessing) throw new Error([].concat(j.ErrorMessage || 'OCR nahi chala').join(' '))
+  const t = (j.ParsedResults || []).map(p => p.ParsedText).join('\n').trim()
+  return t ? '📝 ' + t : 'Koi text nahi mila.'
+}
+
+const visionCmd =(name, aliases, desc, ask, system) => ({
   name, aliases, category: 'ai', desc,
   async run ({ sock, msg, text, reply }) {
     try {
       const img = await imageBlock(sock, msg)
       if (!img) return reply(`Kisi photo ko reply kar ke .${name} likho`)
+      // OCR bina AI key ke bhi: free ocr.space
+      if (name === 'ocr' && !process.env.ANTHROPIC_API_KEY) return reply(await ocrFree(img.source.data, img.source.media_type))
       await reply('🔍 Dekh raha hoon...')
       await reply(await askAI([img, { type: 'text', text: text || ask }], { system, max: 900 }))
     } catch (e) { await reply('⚠️ ' + e.message) }
