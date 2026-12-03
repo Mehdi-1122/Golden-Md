@@ -16,6 +16,8 @@ services:
         sync: false          # Render dashboard mein apna number daalo
       - key: PUBLIC_URL
         sync: false          # misal: https://golden-md.onrender.com
+      - key: ALLOWED_ORIGINS
+        sync: false          # Vercel pairing site, misal: https://golden-md.vercel.app
       - key: DATA_FILE
         value: "/app/sessions/.data.json"   # settings bhi disk par, redeploy par na mitein
     disk:

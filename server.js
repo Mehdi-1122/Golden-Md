@@ -92,8 +92,29 @@ for (const d of fs.readdirSync(SESS)) {
 
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
 
+// Vercel (ya kisi aur domain) par pairing website: ALLOWED_ORIGINS mein us ka address do,
+// misal "https://golden-md.vercel.app". Sirf yehi sites API use kar sakti hain; khali = koi nahi.
+const ALLOWED = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean)
+const API_PATHS = /^\/(pair|qr|status\/\d+|health)$/
+function cors (req, res, pathname) {
+  const origin = req.headers.origin
+  if (!origin || !API_PATHS.test(pathname)) return
+  if (ALLOWED.includes('*') || ALLOWED.includes(origin.replace(/\/+$/, ''))) {
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+    res.setHeader('Access-Control-Allow-Headers', 'content-type')
+    res.setHeader('Access-Control-Max-Age', '600')
+    res.setHeader('Vary', 'Origin')
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x')
+  cors(req, res, url.pathname)
+  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end() }
+
+  // Website check kare ke server zinda hai
+  if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, bots: sessions.size })
 
   // Pairing: number -> 8-digit code
   if (req.method === 'POST' && url.pathname === '/pair') {

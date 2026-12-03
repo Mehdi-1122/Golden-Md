@@ -195,12 +195,15 @@
     <div class="foot">POWERED BY <b>MEHDI KING</b></div>
   </div>
 
+<script src="config.js"></script>
 <script>
 // twinkling stars
 (function(){ const s=document.getElementById('stars'); let h='';
   for(let i=0;i<46;i++){ h+='<i style="left:'+Math.random()*100+'%;top:'+Math.random()*100+'%;animation-delay:'+(Math.random()*3).toFixed(2)+'s"></i>'; }
   s.innerHTML=h; })();
 
+// Pairing server ka address: Vercel par config.js mein, apne server par khali (yani yahi server)
+const API = String(window.GMD_API || '').replace(/\/+$/, '')
 let timer, method = 'code'
 const $ = id => document.getElementById(id)
 const label = () => method==='qr' ? 'Get QR Code' : 'Get Pairing Code'
@@ -224,7 +227,7 @@ async function connect(){
   setMsg('Thori der...','', true)
   $('box').style.display='none'; $('qrbox').style.display='none'; $('sidbox').style.display='none'
   try{
-    const r = await fetch(method==='qr'?'/qr':'/pair',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({number:num})})
+    const r = await fetch(API+(method==='qr'?'/qr':'/pair'),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({number:num})})
     const j = await r.json()
     if(j.already){ setMsg('Ye number pehle se connected hai ✅','ok'); return }
     if(j.error){ throw new Error(j.error) }
@@ -251,7 +254,7 @@ function poll(num, token){
   timer = setInterval(async ()=>{
     if(++tries > 120){ clearInterval(timer); return }   // ~6 min baad band
     try{
-      const r = await fetch('/status/'+num+'?token='+encodeURIComponent(token)); const j = await r.json()
+      const r = await fetch(API+'/status/'+num+'?token='+encodeURIComponent(token)); const j = await r.json()
       if(j.qr && !j.connected){ $('qrimg').src = j.qr }   // QR refresh
       if(j.connected){
         setMsg('🎉 Connect ho gaya! Bot chal raha hai. WhatsApp pe .menu likhein.','ok')

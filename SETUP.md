@@ -63,6 +63,35 @@ User apna number daalta hai, phir **QR code ya pairing code** mein se jo chahe c
 </details>
 
 <details>
+<summary><b>▲ Pairing website Vercel par, bot apne server par</b></summary>
+
+<br>
+
+Vercel par sirf website hoti hai; pair code, session aur bot aap ke server par (Vercel par WhatsApp connection 24 ghante khula nahi reh sakta). User Vercel wali site par number daalta hai → code WhatsApp mein daalta hai → device link hote hi session server par save aur bot **usi waqt ON**. SESSION_ID copy karne ki zaroorat nahi.
+
+**1. Server (Render disk ke saath, ya VPS):** `npm run web` chalao (Docker image yahi chalati hai). Yeh settings do:
+
+| Naam | Misal |
+|---|---|
+| `PUBLIC_URL` | `https://golden-md.onrender.com` (server ka apna link) |
+| `ALLOWED_ORIGINS` | `https://golden-md.vercel.app` (Vercel site ka link; kai hon to comma se) |
+| `DATA_FILE` | `/app/sessions/.data.json` |
+
+Check: `https://<server>/health` kholo, `{"ok":true}` aana chahiye.
+
+**2. Vercel:** GitHub repo import karo (framework *Other*, baqi [vercel.json](vercel.json) khud set karta hai). **Environment Variables** mein:
+
+| Naam | Misal |
+|---|---|
+| `GMD_SERVER_URL` | `https://golden-md.onrender.com` |
+
+Deploy karo. Vercel ka link `ALLOWED_ORIGINS` mein daalna na bhoolo, warna site par "Failed to fetch" aayega.
+
+> ⚠️ Server ki `sessions/` folder mitni nahi chahiye (Render disk / VPS). Heroku par files roz mit-ti hain, is liye wahan users ke bot restart par gir jayenge.
+
+</details>
+
+<details>
 <summary><b>⚙️ Settings (.env)</b></summary>
 
 <br>
@@ -86,6 +115,7 @@ User apna number daalta hai, phir **QR code ya pairing code** mein se jo chahe c
 | `REMOVEBG_API_KEY` | `.removebg` ke liye |
 | `YTDLP` | yt-dlp ka poora path, agar PATH par na ho |
 | `PUBLIC_URL` | Mini-bot website ka public link |
+| `ALLOWED_ORIGINS` | Vercel (ya doosri) pairing site ka link, jo is server ka API use kare |
 | `DATA_FILE` | Settings file ki jagah (hosting ki persistent disk) |
 | `PRINT_SESSION_ID` | `1` = SESSION_ID terminal par dikhao |
 | `DEBUG` | `1` = har message ka haal terminal par |
