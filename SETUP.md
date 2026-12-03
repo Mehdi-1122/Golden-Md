@@ -4,6 +4,8 @@
 
 ## 🚀 Deploy
 
+> 📘 **Heroku + Vercel + MongoDB ka poora setup, aasaan lafzon mein:** [HOSTING-GUIDE.md](HOSTING-GUIDE.md)
+
 **Heroku:** pairing server chalta hai (website + sab users ke bots). Heroku restart par files mita deta hai, is liye sessions aur settings **MongoDB** mein rehti hain; `MONGODB_URI` zaroori hai (neeche "Heroku + MongoDB" dekho). Dyno **Basic** lo, Eco so jata hai.
 
 **Koyeb:** `OWNER_NUMBER` aur `PAIRING_NUMBER` mein apna number likho (`923001234567`). Deploy ke baad app ke **Logs** mein pairing code aayega.
