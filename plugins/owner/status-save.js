@@ -10,10 +10,15 @@ const TRIGGER = /^(save|sv|send|snd|sendme|send me|bhejo|bhej do|bhejdo|de do|de
 const dbg = (...a) => { if (process.env.DEBUG === '1') console.log('[debug] status-save', ...a) }
 
 async function sendStatus (sock, to, ci, note) {
-  let qm = ci.quotedMessage
+  // reply wale quote mein media ka link (directPath) nahi hota — bot ka yaad kiya hua asal status lo
+  const orig = sock.gmdStatus?.(ci.stanzaId) || sock.live?.().gmdStatus?.(ci.stanzaId)
+  let qm = orig?.message || ci.quotedMessage
   qm = viewOnceInner(qm) || qm
-  const key = { remoteJid: 'status@broadcast', id: ci.stanzaId, participant: ci.participant, fromMe: false }
+  const key = orig?.key || { remoteJid: 'status@broadcast', id: ci.stanzaId, participant: ci.participant, fromMe: false }
   const kind = ['imageMessage', 'videoMessage', 'audioMessage'].find(k => qm[k])
+  if (kind && !qm[kind].directPath && !qm[kind].url) {
+    throw new Error('Yeh status bot ke on hone se pehle laga tha, is liye bot ke paas is ki file nahi. Bot on hone ke baad wale status save ho jayenge.')
+  }
   if (!kind) {
     const t = qm.extendedTextMessage?.text || qm.conversation
     if (!t) throw new Error('Is status ko save nahi kar sakta.')
