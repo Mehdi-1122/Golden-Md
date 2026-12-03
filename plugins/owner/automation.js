@@ -108,17 +108,20 @@ export async function hook ({ sock, msg, from, config }) {
 
 // ---------- har socket par: calls + always online ----------
 const online = new Map()   // scope -> sock
+// auto status seen ke liye bhi online zaroori: 'offline' device ko WhatsApp status bhejta hi nahi aur messages der se deta hai
+const wantOnline = (g) => store.is('alwaysonline', g) || store.is('autostatus', g)
 clearInterval(globalThis.__gmdOnline)
 globalThis.__gmdOnline = setInterval(() => {
   for (const [g, s] of online) {
     const sock = s.live?.() || s
-    if (sock.gmdOpen && store.is('alwaysonline', g)) sock.sendPresenceUpdate('available').catch(() => {})
+    if (sock.gmdOpen && wantOnline(g)) sock.sendPresenceUpdate('available').catch(() => {})
   }
 }, 45000)
 
 export function onSocket (sock, cfg) {
   const g = cfg.scope('global')
   online.set(g, sock)
+  setTimeout(() => { if (wantOnline(g)) (sock.live?.() || sock).sendPresenceUpdate('available').catch(() => {}) }, 5000)
   const warned = new Map()
   sock.ev.on('call', async (calls) => {
     if (!store.is('anticall', g)) return
