@@ -2,6 +2,7 @@
 import store from '../../lib/store.js'
 import { toggleRun } from '../../lib/buttons.js'
 import { num, botIsAdmin, isAdmin } from '../../lib/helpers.js'
+import { giveWarn } from './moderation.js'
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const TZ = process.env.TZ_GROUP || 'Asia/Karachi'
@@ -129,8 +130,8 @@ export default [
 
   { name: 'antisticker', aliases: ['nosticker'], category: 'safety', group: true, admin: true, desc: 'Members ke stickers delete',
     run: (ctx) => toggleRun(ctx, { key: 'antisticker', label: 'Anti-sticker' }) },
-  { name: 'antigm', aliases: ['antigroupmention', 'antistatusmention'], category: 'safety', group: true, admin: true,
-    desc: 'Status mein group mention wale message delete',
+  { name: 'antigm', aliases: ['antigroupmention', 'antistatusmention', 'antisw'], category: 'safety', group: true, admin: true,
+    desc: 'Status mein group mention: message delete + warning (3 par kick)',
     run: (ctx) => toggleRun(ctx, { key: 'antigm', label: 'Anti group-mention' }) },
 
   autoCmd('autogroupclose', ['autoclose', 'gcautoclose'], 'close', 'band', 'band ho jayega'),
@@ -144,12 +145,20 @@ export async function hook ({ sock, msg, from, isGroup, sender, isOwner }) {
   const m = msg.message || {}
   const sticker = !!m.stickerMessage && store.is('antisticker', from)
   const ctxInfo = Object.values(m).find(v => v?.contextInfo)?.contextInfo
-  const gm = store.is('antigm', from) && (!!m.groupStatusMentionMessage || ctxInfo?.groupMentions?.length > 0)
+  // status mention: naya groupStatusMentionMessage ya protocolMessage STATUS_MENTION_MESSAGE (25)
+  const gm = store.is('antigm', from) && (!!m.groupStatusMentionMessage || m.protocolMessage?.type === 25 || ctxInfo?.groupMentions?.length > 0)
   if (!sticker && !gm) return
   const meta = await sock.groupMetadata(from)
-  if (isAdmin(meta, sender) || !botIsAdmin(meta, sock)) return
-  await sock.sendMessage(from, { delete: msg.key })
-  await sock.sendMessage(from, { text: `⚠️ @${num(sender)} ${sticker ? 'stickers allowed nahi' : 'group ko status mein mention karna allowed nahi'}.`, mentions: [sender] })
+  if (isAdmin(meta, sender)) return
+  const canDelete = botIsAdmin(meta, sock)
+  if (sticker) {
+    if (!canDelete) return
+    await sock.sendMessage(from, { delete: msg.key })
+    return sock.sendMessage(from, { text: `⚠️ @${num(sender)} stickers allowed nahi.`, mentions: [sender] })
+  }
+  // status mention spam: delete + warning (3 warnings par kick)
+  if (canDelete) await sock.sendMessage(from, { delete: msg.key }).catch(() => {})
+  await giveWarn(sock, from, sender, 'Group ko status mein mention kiya (allowed nahi)')
 }
 
 // ---------- join: anticountry ----------

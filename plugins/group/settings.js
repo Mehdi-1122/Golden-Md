@@ -19,6 +19,14 @@ export default [
       return toggleRun(ctx, { key: 'antidelete', id: ctx.config.scope('inbox'), label: 'Inbox anti-delete', perm: 'owner',
         on: '✅ Inbox anti-delete ON — koi bhi inbox mein message delete karega to wo aap ke "Message yourself" mein aa jayega.' })
     } },
+  { name: 'antiedit', aliases: ['antiedited'], category: 'safety', admin: true, desc: 'Edit hua msg: pehle wala text dikhao (group + inbox)',
+    run (ctx) {
+      if (ctx.isGroup) return toggleRun(ctx, { key: 'antiedit', label: 'Anti-edit',
+        on: '✅ Anti-edit ON — koi message edit karega to pehle wala text group mein aa jayega.' })
+      if (!ctx.isOwner) return ctx.reply('👑 Inbox ka anti-edit sirf owner badal sakta hai.')
+      return toggleRun(ctx, { key: 'antiedit', id: ctx.config.scope('inbox'), label: 'Inbox anti-edit', perm: 'owner',
+        on: '✅ Inbox anti-edit ON — inbox mein koi message edit karega to pehle wala text aap ke "Message yourself" mein aa jayega.' })
+    } },
   { name: 'antiviewonce', aliases: ['antivo'], category: 'safety', group: true, admin: true, desc: 'View-once open', ...toggle('antiviewonce', 'Anti-viewonce') },
 
   // owner-lock: sirf bot owner commands chala sake is group mein

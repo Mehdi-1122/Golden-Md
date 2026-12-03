@@ -28,7 +28,11 @@ async function sendFile ({ sock, from, msg }, file, caption) {
     if (fs.statSync(file).size > MAX) throw new Error('File 60MB se bari hai.')
     const buf = fs.readFileSync(file)
     const isImg = /\.(jpe?g|png|webp)$/i.test(file)
-    await sock.sendMessage(from, isImg ? { image: buf, caption } : { video: buf, caption }, { quoted: msg })
+    const isAudio = /\.(mp3|m4a|opus|ogg|aac|wav|flac)$/i.test(file)
+    const content = isImg ? { image: buf, caption }
+      : isAudio ? { audio: buf, mimetype: /\.mp3$/i.test(file) ? 'audio/mpeg' : 'audio/mp4' }
+        : { video: buf, caption }
+    await sock.sendMessage(from, content, { quoted: msg })
   } finally { try { fs.unlinkSync(file) } catch {} }
 }
 
@@ -42,7 +46,30 @@ const linkCmd = (name, aliases, re, label, desc) => ({
   }
 })
 
+// .dl: yt-dlp ki 1000+ sites (Snapchat, Reddit, SoundCloud, Likee, CapCut, Vimeo, Dailymotion...)
+// apne computer/network ke andar wale links (localhost, 192.168.x) nahi
+const PRIVATE_HOST = /^(localhost|0\.0\.0\.0|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?|\[?f[cd])/i
+const dlCmd = {
+  name: 'dl', aliases: ['download', 'alldl', 'aio'], category: 'download', desc: 'Kisi bhi site ka video/audio (1000+ sites)',
+  async run (ctx) {
+    const url = (ctx.text || '').trim().split(/\s+/)[0]
+    let host = ''
+    try { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) throw 0; host = u.hostname } catch {
+      return ctx.reply('.dl <link>\n\nSnapchat, Reddit, SoundCloud, Likee, CapCut, Vimeo, Dailymotion, Twitch clips, Bilibili... 1000+ sites ka video/audio.\nYouTube ke liye .play / .vid behtar hain.')
+    }
+    if (PRIVATE_HOST.test(host)) return ctx.reply('❌ Yeh link nahi chalega.')
+    await ctx.reply(`⬇️ ${host.replace(/^www\./, '')} se download ho raha hai...`)
+    try {
+      await sendFile(ctx, await ytdlp(url), `📥 ${host.replace(/^www\./, '')}`)
+    } catch (e) {
+      if (/Unsupported URL/i.test(e.message)) return ctx.reply('❌ Is site se download nahi ho sakta (yt-dlp support nahi karta).')
+      throw e
+    }
+  }
+}
+
 export default [
+  dlCmd,
   linkCmd('ig', ['insta', 'instagram', 'igdl', 'reel'], /^https?:\/\/([\w-]+\.)*instagram\.com\/\S*$/i, 'Instagram', 'Instagram reel/video'),
   linkCmd('fb', ['facebook', 'fbdl'], /^https?:\/\/([\w-]+\.)*(facebook\.com|fb\.watch)\/\S*$/i, 'Facebook', 'Facebook video'),
   linkCmd('twitter', ['x', 'tw', 'twdl'], /^https?:\/\/([\w-]+\.)*(twitter\.com|x\.com)\/\S*$/i, 'Twitter/X', 'Twitter/X video'),

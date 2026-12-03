@@ -22,7 +22,7 @@ const ago = (t) => {
 }
 
 // warning do; MAX_WARN par kick (agar bot admin hai)
-async function giveWarn (sock, gid, jid, reason) {
+export async function giveWarn (sock, gid, jid, reason) {
   const all = store.obj('warns'); const g = (all[gid] ||= {})
   const n = (g[num(jid)] || 0) + 1
   g[num(jid)] = n; store.save()
