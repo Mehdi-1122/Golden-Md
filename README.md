@@ -39,6 +39,8 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Mehdi-1122/Golden-Md/main/in
 
 Agli dafa chalane ke liye: `cd ~/Golden-Md && npm start`
 
+📖 **Termux ke saare commands** (update, 24 ghante chalana, number badalna, masle): [TERMUX.md](TERMUX.md)
+
 > Termux par `sharp` library nahi banti, is liye sticker wali kuch commands shayad na chalein. Baqi bot chalta rahega.
 
 <div align="center">
