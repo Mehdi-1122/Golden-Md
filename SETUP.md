@@ -4,7 +4,9 @@
 
 ## 🚀 Deploy
 
-**Heroku aur Koyeb:** `OWNER_NUMBER` aur `PAIRING_NUMBER` mein apna number likho (`923001234567`). Deploy ke baad app ke **Logs** mein pairing code aayega.
+**Heroku:** pairing server chalta hai (website + sab users ke bots). Heroku restart par files mita deta hai, is liye sessions aur settings **MongoDB** mein rehti hain; `MONGODB_URI` zaroori hai (neeche "Heroku + MongoDB" dekho). Dyno **Basic** lo, Eco so jata hai.
+
+**Koyeb:** `OWNER_NUMBER` aur `PAIRING_NUMBER` mein apna number likho (`923001234567`). Deploy ke baad app ke **Logs** mein pairing code aayega.
 
 **Render:** yeh button mini-bot website chalata hai, aur persistent disk ke liye paid plan chahiye.
 
@@ -87,7 +89,33 @@ Check: `https://<server>/health` kholo, `{"ok":true}` aana chahiye.
 
 Deploy karo. Vercel ka link `ALLOWED_ORIGINS` mein daalna na bhoolo, warna site par "Failed to fetch" aayega.
 
-> ⚠️ Server ki `sessions/` folder mitni nahi chahiye (Render disk / VPS). Heroku par files roz mit-ti hain, is liye wahan users ke bot restart par gir jayenge.
+> ⚠️ Server ki `sessions/` folder mitni nahi chahiye (Render disk / VPS), ya `MONGODB_URI` lagao (Heroku).
+
+</details>
+
+<details>
+<summary><b>🍃 Heroku + MongoDB (sessions restart par na mitein)</b></summary>
+
+<br>
+
+**1. MongoDB Atlas (free):**
+1. [mongodb.com/cloud/atlas/register](https://www.mongodb.com/cloud/atlas/register) par account banao → **M0 Free** cluster.
+2. **Database Access** → user banao (username + password, password mein `@ : / #` na ho to aasaani rahegi).
+3. **Network Access** → **Add IP Address** → `0.0.0.0/0` (Heroku ka IP badalta rehta hai).
+4. **Connect → Drivers** → link copy karo, `<password>` ki jagah apna password: `mongodb+srv://user:pass@cluster0.xxxx.mongodb.net`
+
+**2. Heroku:** README ka **Deploy on Heroku** button → `MONGODB_URI` mein woh link → Deploy. Phir **Settings → Config Vars** mein:
+
+| Naam | Misal |
+|---|---|
+| `PUBLIC_URL` | `https://golden-md-123.herokuapp.com` |
+| `ALLOWED_ORIGINS` | `https://golden-md.vercel.app` (Vercel site ho to) |
+
+Logs mein `🍃 MongoDB connected` aana chahiye. Har restart par `🍃 MongoDB se N sessions wapas aayi` aur sab bots khud on.
+
+> 💡 Heroku account band bhi ho jaye to naye account par wahi `MONGODB_URI` laga kar deploy karo, sab users ke bot wapas, kisi ko dobara pair nahi karna.
+>
+> ⚠️ `MONGODB_URI` poore database ki chaabi hai, kisi ko mat do.
 
 </details>
 
@@ -116,6 +144,7 @@ Deploy karo. Vercel ka link `ALLOWED_ORIGINS` mein daalna na bhoolo, warna site 
 | `YTDLP` | yt-dlp ka poora path, agar PATH par na ho |
 | `PUBLIC_URL` | Mini-bot website ka public link |
 | `ALLOWED_ORIGINS` | Vercel (ya doosri) pairing site ka link, jo is server ka API use kare |
+| `MONGODB_URI` | Mini-bot server ki sessions + settings MongoDB mein (Heroku ke liye zaroori) |
 | `DATA_FILE` | Settings file ki jagah (hosting ki persistent disk) |
 | `PRINT_SESSION_ID` | `1` = SESSION_ID terminal par dikhao |
 | `DEBUG` | `1` = har message ka haal terminal par |

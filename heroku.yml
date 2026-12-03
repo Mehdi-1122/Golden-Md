@@ -1,5 +1,6 @@
 build:
   docker:
-    worker: Dockerfile
+    web: Dockerfile
 run:
-  worker: npm start
+  # Pairing server (website + sab users ke bots). Sessions MongoDB mein (MONGODB_URI).
+  web: npm run web

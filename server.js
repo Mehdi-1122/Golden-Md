@@ -6,14 +6,23 @@ import http from 'http'
 import crypto from 'crypto'
 import { fileURLToPath } from 'url'
 import QRCode from 'qrcode'
-import { startSession, stopSession, sessions } from './lib/session.js'
-import { num } from './lib/helpers.js'
+import { initDb, restoreAll, backupSession, removeSession } from './lib/db.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = process.env.PORT || 3000
 const SESS = path.join(__dirname, 'sessions')
 const VAULT = path.join(SESS, '.vault')   // creds ki chhoti-id storage (sessions wali disk par, redeploy par na mite)
 fs.mkdirSync(VAULT, { recursive: true })
+
+// Heroku: MONGODB_URI ho to pehle sab sessions + settings wapas laao (store.js load hone se PEHLE)
+try {
+  if (await initDb()) await restoreAll(SESS, process.env.DATA_FILE || path.join(__dirname, 'data.json'))
+} catch (e) {
+  console.error('❌ MongoDB se connect nahi hua:', e.message)
+  process.exit(1)   // bina backup ke chalte to restart par sab sessions kho jatin
+}
+const { startSession, stopSession, sessions } = await import('./lib/session.js')
+const { num } = await import('./lib/helpers.js')
 
 const SID_FILE = '.sid'           // is number ki short id
 const SENT_FILE = '.sid-sent'     // SESSION_ID WhatsApp par ja chuki
@@ -69,14 +78,24 @@ const onOpen = (dir) => async (sock) => {
   fs.writeFileSync(sent, '1')
 }
 
-const callbacks = (dir) => ({
-  multi: true,
-  onOpen: onOpen(dir),
-  // user ne SESSION_ID apni deploy par laga di: yahan dobara chala kar usay mat nikaalo
-  onReplaced: () => fs.writeFileSync(path.join(dir, MOVED_FILE), '1'),
-  // logout: vault se bhi creds hatao
-  onLoggedOut: () => { const s = readSid(dir); if (s) fs.rmSync(path.join(VAULT, s + '.json'), { force: true }) }
-})
+const callbacks = (dir) => {
+  const number = path.basename(dir)
+  return {
+    multi: true,
+    // connect hone par SESSION_ID + MongoDB backup (app-state keys sync hone ka thora intezar)
+    onOpen: async (sock) => {
+      try { await onOpen(dir)(sock) } finally { backupSession(number, dir, 20000) }
+    },
+    onCreds: () => backupSession(number, dir),
+    // user ne SESSION_ID apni deploy par laga di: yahan dobara chala kar usay mat nikaalo
+    onReplaced: () => { fs.writeFileSync(path.join(dir, MOVED_FILE), '1'); backupSession(number, dir, 0) },
+    // logout: vault aur MongoDB se bhi creds hatao
+    onLoggedOut: () => {
+      const s = readSid(dir); if (s) fs.rmSync(path.join(VAULT, s + '.json'), { force: true })
+      removeSession(number)
+    }
+  }
+}
 
 const isLinked = (dir) => {
   try { return !!JSON.parse(fs.readFileSync(path.join(dir, 'creds.json'), 'utf8')).account && !fs.existsSync(path.join(dir, MOVED_FILE)) }
