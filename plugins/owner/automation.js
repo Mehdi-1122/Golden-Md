@@ -92,24 +92,9 @@ export default [
 
 // ---------- har message par ----------
 const recLast = new Map()
-// Auto status seen: WhatsApp 'offline' device ko status der se / nahi deta. Is liye jab owner khud phone par
-// WhatsApp chala raha ho (phone se message bheje) tab bot bhi 2 minute online — owner waise bhi online dikh raha
-// hota hai, to alag se 'hamesha online' nazar nahi aata. 2 minute baad wapas offline.
-const ownerActive = new Map()   // scope -> timer
-function onlineWhileOwnerActive (sock, g) {
-  if (store.is('alwaysonline', g) || !store.is('autostatus', g)) return
-  if (!ownerActive.has(g)) sock.sendPresenceUpdate('available').catch(() => {})
-  clearTimeout(ownerActive.get(g))
-  ownerActive.set(g, setTimeout(() => {
-    ownerActive.delete(g)
-    if (!store.is('alwaysonline', g)) (sock.live?.() || sock).sendPresenceUpdate('unavailable').catch(() => {})
-  }, 120000))
-}
-
 export async function hook ({ sock, msg, from, config }) {
   const g = config.scope('global')
-  // bot ke apne bheje message ki id '3EB0' se shuru hoti hai — woh owner ki activity nahi
-  if (msg.key.fromMe) { if (!String(msg.key.id).startsWith('3EB0')) onlineWhileOwnerActive(sock, g); return }
+  if (msg.key.fromMe) return
   if (store.is('autoread', g)) sock.readMessages([msg.key]).catch(() => {})
   if (store.is('autorecording', g)) {
     const now = Date.now()
