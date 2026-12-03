@@ -20,3 +20,4 @@ vault/
 data.json
 node_modules/
 fix*.cjs
+session-*/
