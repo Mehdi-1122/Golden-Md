@@ -12,12 +12,20 @@ export default [
   { name: 'antilink', category: 'safety', group: true, admin: true, desc: 'Links auto-delete', ...toggle('antilink', 'Antilink') },
   { name: 'welcome', category: 'safety', group: true, admin: true, desc: 'Welcome msg', ...toggle('welcome', 'Welcome') },
   { name: 'goodbye', aliases: ['bye'], category: 'safety', group: true, admin: true, desc: 'Goodbye msg', ...toggle('goodbye', 'Goodbye') },
-  { name: 'antidelete', aliases: ['antidel'], category: 'safety', admin: true, desc: 'Deleted msg wapas (group + inbox)',
+  // ek hi switch: sab groups + sab inbox; delete hua message hamesha owner ke "Message yourself" mein
+  { name: 'antidelete', aliases: ['antidel'], category: 'safety', owner: true, desc: 'Sab groups + inbox ke deleted msg aap ke self chat mein (on/off)',
     run (ctx) {
-      if (ctx.isGroup) return toggleRun(ctx, { key: 'antidelete', label: 'Anti-delete' })
-      if (!ctx.isOwner) return ctx.reply('👑 Inbox ka anti-delete sirf owner badal sakta hai.')
-      return toggleRun(ctx, { key: 'antidelete', id: ctx.config.scope('inbox'), label: 'Inbox anti-delete', perm: 'owner',
-        on: '✅ Inbox anti-delete ON — koi bhi inbox mein message delete karega to wo aap ke "Message yourself" mein aa jayega.' })
+      const g = ctx.config.scope('global')
+      if (/^off$/i.test(ctx.text || '')) {
+        // purani per-group / inbox settings bhi band, warna kuch chat mein chalta rehta
+        const all = store.obj('antidelete')
+        for (const k of Object.keys(all)) if (k === g || k === ctx.config.scope('inbox') || (!ctx.config.multi && k.endsWith('@g.us'))) delete all[k]
+        store.save()
+        return ctx.reply('❌ Anti-delete OFF (sab groups aur inbox).')
+      }
+      return toggleRun(ctx, { key: 'antidelete', id: g, label: 'Anti-delete', perm: 'owner',
+        on: '✅ Anti-delete ON — kisi bhi group ya inbox mein koi message delete karega to woh aap ke "Message yourself" mein aa jayega.',
+        off: '❌ Anti-delete OFF.' })
     } },
   { name: 'antiedit', aliases: ['antiedited'], category: 'safety', admin: true, desc: 'Edit hua msg: pehle wala text dikhao (group + inbox)',
     run (ctx) {

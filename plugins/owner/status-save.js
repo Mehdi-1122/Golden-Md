@@ -5,7 +5,9 @@ import { downloadMediaMessage } from '@whiskeysockets/baileys'
 import { toggleRun } from '../../lib/buttons.js'
 import { num, getContextInfo, viewOnceInner, selfJid } from '../../lib/helpers.js'
 
-const TRIGGER = /^(save|sv|send|snd|sendme|send me|bhejo|bhej do|bhejdo|de do|dedo|status)[\s!.]*$/i
+// "save", "Save kro", "save 🔥", "send plz" — pehla lafz kaafi hai
+const TRIGGER = /^(save|sv|send|snd|sendme|send me|bhejo|bhej do|bhejdo|de do|dedo|status)(\s|[!.]|$)/i
+const dbg = (...a) => { if (process.env.DEBUG === '1') console.log('[debug] status-save', ...a) }
 
 async function sendStatus (sock, to, ci, note) {
   let qm = ci.quotedMessage
@@ -34,8 +36,9 @@ export default [
 
 export async function hook ({ sock, msg, from, body, config, store }) {
   const text = (body || '').trim()
-  if (!text || text.length > 20 || !TRIGGER.test(text)) return
+  if (!text || text.length > 30 || !TRIGGER.test(text)) return
   const ci = getContextInfo(msg)
+  dbg({ fromMe: msg.key.fromMe, quotedFrom: ci.remoteJid, hasQuote: !!ci.quotedMessage, poster: ci.participant })
   if (ci.remoteJid !== 'status@broadcast' || !ci.quotedMessage) return
   const me = [num(sock.user?.id), num(sock.user?.lid || '')].filter(Boolean)
   const statusIsMine = me.includes(num(ci.participant))
@@ -45,9 +48,13 @@ export async function hook ({ sock, msg, from, body, config, store }) {
       // owner ne kisi aur ke status par "save" likha → apne inbox mein
       const selfChat = selfJid(sock)
       await sendStatus(sock, selfChat, ci, `📥 Status saved — @${num(ci.participant)}`)
+      dbg('saved to', selfChat)
     } else if (!msg.key.fromMe && statusIsMine && store.is('autosend', config.scope('global'))) {
       // kisi ne bot wale ka status maanga → uske inbox mein
       await sendStatus(sock, from, ci, '📤 Yeh lo status 😊')
     }
-  } catch (e) { console.error('status save:', e.message) }
+  } catch (e) {
+    console.error('status save:', e.message)
+    if (msg.key.fromMe) sock.sendMessage(selfJid(sock), { text: '⚠️ Status save nahi hua: ' + e.message }).catch(() => {})
+  }
 }
